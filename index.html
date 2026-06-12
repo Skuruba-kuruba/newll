@@ -181,9 +181,9 @@
   <!-- STORE -->
   <div class="page active" id="page-store">
     <div class="api-bar">
-      <span>GET</span> <em>/api/products</em> &nbsp;·&nbsp; Connected to: Connected to: <span id="api-url-display">Render API</span>
-      <input id="api-base-input" style="background:#2a2a3e;border:1px solid #444;color:#cdd6f4;border-radius:4px;padding:3px 8px;font-family:monospace;font-size:11px;width:220px" placeholder="http://localhost:3000" value="http://localhost:3000" oninput="updateBase(this.value)">
-    </div>
+      <span>GET</span> <em>/api/products</em> &nbsp;·&nbsp; Connected to: <span id="api-url-display">Render API</span>
+      <input id="api-base-input" style="background:#2a2a3e;border:1px solid #444;color:#cdd6f4;border-radius:4px;padding:3px 8px;font-family:monospace;font-size:11px;width:220px"  value="" oninput="updateBase(this.value)">
+    </div>placeholder=""
     <div class="page-title">Products</div>
     <div class="page-sub">6 items · ShopLab testing catalog</div>
     <div class="product-grid" id="product-grid">
@@ -275,7 +275,7 @@
 </main>
 
 <script>
-let API_BASE = let API_BASE = '';
+let API_BASE = let API_BASE = window.location.origin;
 let cart = {};
 let siteOnline = true;
 let monitorTimer = null;
