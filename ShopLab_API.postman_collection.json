@@ -1,0 +1,490 @@
+{
+  "info": {
+    "name": "ShopLab API — Order Monitoring",
+    "_postman_id": "shoplab-ecom-testing-v1",
+    "description": "Complete API collection for ShopLab e-commerce testing platform.\n\nBase URL is set via the {{base_url}} variable — change it in the collection Variables tab.\n\nTest scenarios:\n- TC-01 to TC-10 are pre-built with test scripts.\n- Use the 'ShopLab Testing' folder to run end-to-end flows.\n- Monitor windows: 1hr / 6hr / 12hr via dedicated endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000", "type": "string" },
+    { "key": "order_id", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "🔧 Site control",
+      "item": [
+        {
+          "name": "GET site status",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/site/status",
+            "description": "Returns whether the site is online/offline and total order count."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has online field', () => {",
+              "  const j = pm.response.json();",
+              "  pm.expect(j).to.have.property('online');",
+              "  pm.expect(typeof j.online).to.equal('boolean');",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "POST take site offline",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/site/toggle",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"online\": false\n}" },
+            "description": "Takes the site offline. All product and order endpoints will return 503."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Site is offline', () => {",
+              "  pm.expect(pm.response.json().online).to.be.false;",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "POST bring site online",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/site/toggle",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"online\": true\n}" },
+            "description": "Brings the site back online."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Site is online', () => {",
+              "  pm.expect(pm.response.json().online).to.be.true;",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "GET health check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health",
+            "description": "Simple health check — no auth required, always returns 200."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Status ok', () => pm.expect(pm.response.json().status).to.equal('ok'));"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "🛍️ Products",
+      "item": [
+        {
+          "name": "GET all products",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/products",
+            "description": "Returns all 6 products in the catalog."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has 6 products', () => {",
+              "  pm.expect(pm.response.json().count).to.equal(6);",
+              "});",
+              "pm.test('Products have required fields', () => {",
+              "  const p = pm.response.json().products[0];",
+              "  pm.expect(p).to.have.all.keys('id','name','price','category','stock','emoji');",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "GET products by category",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/products?category=Electronics", "query": [{ "key": "category", "value": "Electronics" }] },
+            "description": "Filter products by category. Try: Electronics, Footwear, Fitness, Kitchen, Stationery"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('All results are Electronics', () => {",
+              "  pm.response.json().products.forEach(p => {",
+              "    pm.expect(p.category).to.equal('Electronics');",
+              "  });",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "GET product by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/products/1",
+            "description": "Get a specific product. IDs are 1–6."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Correct product', () => pm.expect(pm.response.json().id).to.equal(1));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET product not found (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/products/999",
+            "description": "Expect 404 for a product that doesn't exist."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error code NOT_FOUND', () => pm.expect(pm.response.json().error).to.equal('NOT_FOUND'));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET products while offline (503)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/products",
+            "description": "Call this AFTER taking site offline — expect 503 SERVICE_UNAVAILABLE."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 503', () => pm.response.to.have.status(503));",
+              "pm.test('Error SERVICE_UNAVAILABLE', () => {",
+              "  pm.expect(pm.response.json().error).to.equal('SERVICE_UNAVAILABLE');",
+              "});"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "📦 Orders",
+      "item": [
+        {
+          "name": "POST place single order",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/orders",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [\n    { \"productId\": 1, \"quantity\": 1 }\n  ]\n}" },
+            "description": "Place a single-item order. Saves order ID to {{order_id}} variable."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.test('Has order ID', () => {",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.id).to.match(/^ORD-/);",
+              "  pm.collectionVariables.set('order_id', j.id);",
+              "});",
+              "pm.test('Status is completed', () => {",
+              "  pm.expect(pm.response.json().status).to.equal('completed');",
+              "});",
+              "pm.test('totalAmount > 0', () => {",
+              "  pm.expect(pm.response.json().totalAmount).to.be.above(0);",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "POST place multi-item order",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/orders",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [\n    { \"productId\": 1, \"quantity\": 2 },\n    { \"productId\": 3, \"quantity\": 1 },\n    { \"productId\": 4, \"quantity\": 3 }\n  ]\n}" },
+            "description": "Order with multiple products and quantities."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.test('Has 3 line items', () => {",
+              "  pm.expect(pm.response.json().items).to.have.length(3);",
+              "});",
+              "pm.test('Total is correct (2499*2 + 799 + 349*3 = 6844)', () => {",
+              "  pm.expect(pm.response.json().totalAmount).to.equal(6844);",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "POST order empty items (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/orders",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"items\": []\n}" },
+            "description": "Empty items array — expect 400 INVALID_BODY."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error INVALID_BODY', () => pm.expect(pm.response.json().error).to.equal('INVALID_BODY'));"
+            ]}
+          }]
+        },
+        {
+          "name": "POST order invalid product (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/orders",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [{ \"productId\": 999, \"quantity\": 1 }]\n}" },
+            "description": "Invalid productId — expect 400 PRODUCT_NOT_FOUND."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error PRODUCT_NOT_FOUND', () => pm.expect(pm.response.json().error).to.equal('PRODUCT_NOT_FOUND'));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET all orders",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/orders?limit=20&offset=0", "query": [{ "key": "limit", "value": "20" }, { "key": "offset", "value": "0" }] },
+            "description": "List all orders. Supports pagination with limit and offset."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has total field', () => pm.expect(pm.response.json()).to.have.property('total'));",
+              "pm.test('Has orders array', () => pm.expect(pm.response.json().orders).to.be.an('array'));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET order by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/orders/{{order_id}}",
+            "description": "Uses the {{order_id}} saved from 'POST place single order'."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('ID matches', () => {",
+              "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get('order_id'));",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "DELETE reset all orders",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/orders",
+            "description": "⚠️ Deletes ALL orders and resets the counter. Use for test teardown."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Confirms deletion', () => {",
+              "  pm.expect(pm.response.json().message).to.include('Deleted');",
+              "  pm.expect(pm.response.json().message).to.include('Counter reset');",
+              "});"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "📊 Monitor",
+      "item": [
+        {
+          "name": "GET monitor summary (all windows)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/monitor/summary",
+            "description": "Returns order counts for 1hr, 6hr, and 12hr windows in a single call."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has all three windows', () => {",
+              "  const w = pm.response.json().windows;",
+              "  pm.expect(w).to.have.all.keys('1hr','6hr','12hr');",
+              "});",
+              "pm.test('Each window has count', () => {",
+              "  const w = pm.response.json().windows;",
+              "  ['1hr','6hr','12hr'].forEach(k => pm.expect(w[k].count).to.be.a('number'));",
+              "});",
+              "pm.test('12hr >= 6hr >= 1hr', () => {",
+              "  const w = pm.response.json().windows;",
+              "  pm.expect(w['12hr'].count).to.be.at.least(w['6hr'].count);",
+              "  pm.expect(w['6hr'].count).to.be.at.least(w['1hr'].count);",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "GET monitor 1hr (10-min slots)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/monitor/1hr",
+            "description": "Returns order counts in 10-minute slots for the past hour."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has 6 slots (60min / 10min)', () => {",
+              "  pm.expect(pm.response.json().slots).to.have.length(6);",
+              "});",
+              "pm.test('Slot count sum == totalCount', () => {",
+              "  const d = pm.response.json();",
+              "  const sum = d.slots.reduce((a,s) => a+s.count, 0);",
+              "  pm.expect(sum).to.equal(d.totalCount);",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "GET monitor 6hr (30-min slots)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/monitor/6hr",
+            "description": "Returns order counts in 30-minute slots for the past 6 hours."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has 12 slots (360min / 30min)', () => {",
+              "  pm.expect(pm.response.json().slots).to.have.length(12);",
+              "});",
+              "pm.test('Slot count sum == totalCount', () => {",
+              "  const d = pm.response.json();",
+              "  const sum = d.slots.reduce((a,s) => a+s.count, 0);",
+              "  pm.expect(sum).to.equal(d.totalCount);",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "GET monitor 12hr (60-min slots)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/monitor/12hr",
+            "description": "Returns order counts in 1-hour slots for the past 12 hours."
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has 12 slots (720min / 60min)', () => {",
+              "  pm.expect(pm.response.json().slots).to.have.length(12);",
+              "});",
+              "pm.test('Slot count sum == totalCount', () => {",
+              "  const d = pm.response.json();",
+              "  const sum = d.slots.reduce((a,s) => a+s.count, 0);",
+              "  pm.expect(sum).to.equal(d.totalCount);",
+              "});"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "🧪 Test flows (E2E)",
+      "item": [
+        {
+          "name": "TC-01 Zero orders baseline",
+          "request": { "method": "GET", "url": "{{base_url}}/api/monitor/summary" },
+          "event": [{
+            "listen": "prerequest",
+            "script": { "exec": ["// Run AFTER DELETE /api/orders to ensure clean state"] }
+          },{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('[TC-01] All windows return 0 on clean state', () => {",
+              "  const w = pm.response.json().windows;",
+              "  pm.expect(w['1hr'].count).to.equal(0);",
+              "  pm.expect(w['6hr'].count).to.equal(0);",
+              "  pm.expect(w['12hr'].count).to.equal(0);",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "TC-05 Site offline blocks orders",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/orders",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"items\": [{ \"productId\": 1, \"quantity\": 1 }] }" }
+          },
+          "event": [{
+            "listen": "prerequest",
+            "script": { "exec": [
+              "// Pre-req: take site offline first using 'POST take site offline' request",
+              "// Then run this request to verify 503 is returned"
+            ]}
+          },{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('[TC-05] 503 returned when site is offline', () => {",
+              "  pm.response.to.have.status(503);",
+              "});",
+              "pm.test('[TC-05] Error is SERVICE_UNAVAILABLE', () => {",
+              "  pm.expect(pm.response.json().error).to.equal('SERVICE_UNAVAILABLE');",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "TC-09 Monitor counts don't duplicate",
+          "request": { "method": "GET", "url": "{{base_url}}/api/monitor/summary" },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "const before = pm.collectionVariables.get('monitor_count_before');",
+              "if (before === undefined || before === '') {",
+              "  const c = pm.response.json().windows['1hr'].count;",
+              "  pm.collectionVariables.set('monitor_count_before', c);",
+              "  pm.test('[TC-09] Baseline count captured: ' + c, () => pm.expect(c).to.be.a('number'));",
+              "} else {",
+              "  const after = pm.response.json().windows['1hr'].count;",
+              "  pm.test('[TC-09] Count is stable on re-fetch (no duplication)', () => {",
+              "    pm.expect(after).to.equal(parseInt(before));",
+              "  });",
+              "  pm.collectionVariables.set('monitor_count_before', '');",
+              "}"
+            ]}
+          }]
+        }
+      ]
+    }
+  ]
+}
