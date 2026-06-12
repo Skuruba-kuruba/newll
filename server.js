@@ -5,6 +5,15 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+const path = require('path');
+
+// Serve static files
+app.use(express.static(__dirname));
+
+// Open index.html when root URL is accessed
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
 
 // ─── In-memory store ───────────────────────────────────────────────────────
 let siteStatus = { online: true, toggledAt: new Date().toISOString() };
